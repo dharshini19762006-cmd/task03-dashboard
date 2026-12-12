@@ -1,0 +1,6 @@
+SWYNEX TECHNOLOGIES | DASHBOARD VALIDATION
+filter,expected_net_sales,actual_net_sales,difference,status
+All,699180.00,699180.00,0.00,PASS
+North,177930.00,177930.00,0.00,PASS
+No-data (2026-06),No data message,No data message shown,n/a,PASS
+Reset filters,All totals restored,All totals restored,n/a,PASS

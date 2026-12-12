@@ -1,0 +1,51 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Management Sales Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--tx:#14213d;--mut:#5c667a;--ac:#2563eb;--bd:#dfe3ea}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1420;--card:#19202e;--tx:#e8ecf4;--mut:#9aa5b8;--ac:#6ea0ff;--bd:#2a3347}}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px system-ui,sans-serif;padding:16px;max-width:1000px;margin:auto}
+h1{font-size:20px;margin:0 0 4px}.note{color:var(--mut);font-size:12px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}select,button{padding:7px 10px;border:1px solid var(--bd);border-radius:6px;background:var(--card);color:var(--tx);font:inherit}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px}
+.k{font-size:12px;color:var(--mut)}.v{font-size:22px;font-weight:600;margin-top:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;margin-top:10px}
+h2{font-size:14px;margin:0 0 8px}.row{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px}
+.row .n{width:90px}.row .b{flex:1;background:var(--bd);border-radius:4px;height:14px}.row .b i{display:block;height:14px;background:var(--ac);border-radius:4px}
+.row .t{width:90px;text-align:right}#empty{display:none;text-align:center;padding:40px;color:var(--mut)}svg{width:100%;height:auto}
+</style></head><body>
+<h1>Management Sales Dashboard</h1>
+<div class="note" id="meta"></div>
+<div class="bar"><label>Month <select id="m"></select></label><label>Region <select id="r"></select></label><button id="reset">Reset filters</button></div>
+<div id="empty" class="card">No data for the selected filters. Press Reset filters.</div>
+<div id="main"><div class="kpis" id="kpis"></div>
+<div class="grid"><div class="card"><h2>Monthly net sales trend</h2><div id="trend"></div></div>
+<div class="card"><h2>Gross margin % by category</h2><div id="cat"></div></div>
+<div class="card"><h2>Net sales by region</h2><div id="reg"></div></div></div></div>
+<p class="note">Units: currency units as supplied (fictional practice data, no currency symbol given); quantity in units; margin % = (net sales − cost of kept units) ÷ net sales. Returned orders are excluded from net sales and cost. Month filter shows the same figures as Task 02 for that slice.</p>
+<script>
+const D=__DATA__,RANGE=__RANGE__,$=id=>document.getElementById(id);
+const MON=["2026-01","2026-02","2026-03","2026-04","2026-05","2026-06"],REG=["East","North","South","West"];
+const f=n=>n.toLocaleString("en-IN",{maximumFractionDigits:2,minimumFractionDigits:2});
+$("meta").textContent=`Date range: ${RANGE[0]} to ${RANGE[1]} · cleaned data (483 orders)`;
+$("m").innerHTML='<option value="">All months</option>'+MON.map(x=>`<option>${x}</option>`).join("");
+$("r").innerHTML='<option value="">All regions</option>'+REG.map(x=>`<option>${x}</option>`).join("");
+const sum=(rows,k)=>rows.reduce((a,r)=>a+r[k],0);
+function bars(el,items,fmt){const mx=Math.max(...items.map(i=>Math.abs(i[1])),1);
+ $(el).innerHTML=items.map(([n,v])=>`<div class="row"><span class="n">${n}</span><span class="b"><i style="width:${Math.abs(v)/mx*100}%"></i></span><span class="t">${fmt(v)}</span></div>`).join("")}
+function render(){const m=$("m").value,r=$("r").value;
+ const base=D.filter(x=>!r||x.region===r), rows=base.filter(x=>!m||x.month===m);
+ const none=rows.length===0;$("empty").style.display=none?"block":"none";$("main").style.display=none?"none":"block";if(none)return;
+ const net=sum(rows,"net"),cost=sum(rows,"cost"),o=sum(rows,"orders"),ret=sum(rows,"returns");
+ const K=[["Net sales",f(net)],["Gross margin %",net?((net-cost)/net*100).toFixed(1)+"%":"n/a"],["Orders",o],["Return rate",(ret/o*100).toFixed(1)+"%"]];
+ $("kpis").innerHTML=K.map(([k,v])=>`<div class="card"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+ const tr=MON.map(x=>[x,sum(base.filter(y=>y.month===x),"net")]).filter(t=>t[1]>0);
+ const mx=Math.max(...tr.map(t=>t[1])),W=300,H=120,pts=tr.map((t,i)=>[20+i*(W-40)/Math.max(tr.length-1,1),H-20-t[1]/mx*(H-40)]);
+ $("trend").innerHTML=`<svg viewBox="0 0 ${W} ${H}"><polyline fill="none" stroke="var(--ac)" stroke-width="2" points="${pts.map(p=>p.join(",")).join(" ")}"/>`+
+  pts.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="var(--ac)"/><text x="${p[0]}" y="${H-5}" font-size="9" text-anchor="middle" fill="var(--mut)">${tr[i][0].slice(5)}</text><text x="${p[0]}" y="${p[1]-6}" font-size="9" text-anchor="middle" fill="var(--tx)">${Math.round(tr[i][1]/1000)}k</text>`).join("")+"</svg>";
+ const cats=[...new Set(D.map(x=>x.category))].sort();
+ bars("cat",cats.map(c=>{const q=rows.filter(x=>x.category===c),n=sum(q,"net");return[c,n?(n-sum(q,"cost"))/n*100:0]}),v=>v.toFixed(1)+"%");
+ const rb=D.filter(x=>!m||x.month===m);
+ bars("reg",REG.map(g=>[g,sum(rb.filter(x=>x.region===g),"net")]),v=>f(v))}
+$("m").onchange=$("r").onchange=render;$("reset").onclick=()=>{$("m").value="";$("r").value="";render()};render();
+</script></body></html>
